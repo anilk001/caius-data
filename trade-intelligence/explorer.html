@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Caius Data | Trade Explorer</title>
+<style>
+:root{color-scheme:light;--ink:#172e3b;--muted:#687b85;--line:#dce5e8;--accent:#116b63}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f8;color:var(--ink);font:15px system-ui,sans-serif}
+header{background:#102e39;color:#fff;padding:22px max(24px,calc((100vw - 1200px)/2));display:flex;align-items:center;justify-content:space-between}
+header strong{font-size:21px;letter-spacing:-.7px}header span{font-size:13px;color:#b5cbd0}
+main{max-width:1248px;margin:auto;padding:28px 24px}h1{font-size:30px;margin:0 0 8px}p{color:var(--muted);line-height:1.55;margin:5px 0 16px}
+.panel{padding:20px;background:#fff;border:1px solid var(--line);border-radius:12px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.metric{background:white;border:1px solid var(--line);border-radius:10px;padding:17px}.metric b{display:block;font-size:26px;margin-top:8px}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}label{font-weight:600;display:block;font-size:13px;margin:0 0 8px}
+input,select,button{font:inherit;border:1px solid #bdcdd2;border-radius:6px;padding:10px;background:white;color:var(--ink);max-width:100%}input:not([type=file]),select{width:100%}button{cursor:pointer;background:var(--accent);color:white;border-color:var(--accent)}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:12px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--muted)}td.desc{max-width:320px;overflow:hidden;text-overflow:ellipsis}footer{margin-top:16px;color:var(--muted);font-size:12px}.pagination{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:8px}
+@media(max-width:700px){.grid,.filters{grid-template-columns:1fr}header{padding:18px 24px}h1{font-size:24px}}
+</style></head>
+<body><header><strong>Caius Data</strong><span>Private pilot</span></header>
+<main><h1>Trade explorer</h1><p>Explore independently collected corporate trade observations. Local preview only — no customer publication or commercial clearance.</p>
+<section class="panel"><label for="files">Open collector JSON files from your authorised Caius workspace</label><input id="files" type="file" accept=".json,application/json" multiple><p id="status" role="status">No records loaded. Files stay in this browser.</p></section>
+<div class="grid"><div class="metric">Matching observations<b id="total">0</b></div><div class="metric">Distinct companies<b id="companies">0</b></div><div class="metric">Import observations<b id="imports">0</b></div></div>
+<section class="panel"><div class="filters"><div><label for="q">Company, HS code or product</label><input id="q" placeholder="Search trade records"></div><div><label for="direction">Direction</label><select id="direction"><option value="">All directions</option><option value="import">Import</option><option value="export">Export</option></select></div><div><label for="period">Period</label><input id="period" type="month"></div></div></section>
+<section class="panel"><div class="tablewrap"><table><thead><tr><th>Company</th><th>Market</th><th>Area</th><th>HS code</th><th>Product</th><th>Direction</th><th>Period</th></tr></thead><tbody id="results"></tbody></table></div><div class="pagination"><button id="prev" disabled>Previous</button><span id="page">0 records</span><button id="next" disabled>Next</button></div></section>
+<footer>Source: HM Revenue &amp; Customs UK Trade Info. Monthly trader observations are not individual shipment records. Public distribution is pending dataset-specific licensing review.</footer></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);let records=[],page=0;const limit=50;
+function valid(x){return x&&x.source_id==="uk_hmrc"&&x.market==="GB"&&typeof x.company_name==="string"&&x.company_name.length<=350&&typeof x.area==="string"&&/^[0-9]{8}$/.test(x.commodity_code)&&typeof x.description==="string"&&["import","export"].includes(x.direction)&&/^\d{4}-\d{2}-01$/.test(x.period_start)&&x.granularity==="trader_month"}
+function refresh(){const q=$("q").value.trim().toLowerCase(),direction=$("direction").value,period=$("period").value;const filtered=records.filter(x=>(!q||[x.company_name,x.commodity_code,x.description].some(v=>v.toLowerCase().includes(q)))&&(!direction||x.direction===direction)&&(!period||x.period_start.startsWith(period)));
+page=Math.min(page,Math.max(0,Math.ceil(filtered.length/limit)-1));$("total").textContent=filtered.length.toLocaleString();$("companies").textContent=new Set(filtered.map(x=>x.company_name.toUpperCase())).size.toLocaleString();$("imports").textContent=filtered.filter(x=>x.direction==="import").length.toLocaleString();
+const body=$("results");body.replaceChildren();for(const x of filtered.slice(page*limit,(page+1)*limit)){const tr=document.createElement("tr");for(const [i,v] of [x.company_name,x.market,x.area,x.commodity_code,x.description,x.direction,x.period_start].entries()){const td=document.createElement("td");td.textContent=v;if(i===4){td.className="desc";td.title=v;}tr.append(td)}body.append(tr)}
+$("page").textContent=filtered.length?((page*limit+1)+"–"+Math.min((page+1)*limit,filtered.length)+" of "+filtered.length.toLocaleString()):"0 records";$("prev").disabled=page===0;$("next").disabled=(page+1)*limit>=filtered.length;}
+$("files").addEventListener("change",async()=>{try{const map=new Map();for(const f of $("files").files){if(f.size>20*1024*1024)throw Error("File exceeds 20 MB");const data=JSON.parse(await f.text());if(!Array.isArray(data.observations)||!data.observations.every(valid))throw Error("Invalid or unrecognised collector output");for(const x of data.observations){const key=JSON.stringify([x.source_id,x.market,x.company_name.toUpperCase(),x.area,x.commodity_code,x.direction,x.period_start]);map.set(key,x)}}records=[...map.values()];page=0;$("status").textContent=records.length.toLocaleString()+" local observations loaded.";}catch(err){records=[];page=0;$("status").textContent="Load failed: "+err.message;}refresh()});
+for(const id of ["q","direction","period"])$(id).addEventListener("input",()=>{page=0;refresh()});$("prev").onclick=()=>{page--;refresh()};$("next").onclick=()=>{page++;refresh()};refresh();
+</script></body></html>
