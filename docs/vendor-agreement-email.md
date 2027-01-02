@@ -85,6 +85,6 @@ Happy to sign an NDA first if that helps with any of the above. If it is easier
 to cover these on a call, we can make ourselves available at your convenience.
 
 Best regards,
-Anil Kumar
+Anil Khetan
 Caius Data LLC
 ak@akay.ie · caiusdata.com
