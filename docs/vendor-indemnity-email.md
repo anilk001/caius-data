@@ -77,6 +77,6 @@ This is the only item holding up signature. Everything else in the agreement we
 accept as drafted.
 
 Best regards,
-Anil Kumar
+Anil Khetan
 Caius Data LLC
 ak@akay.ie · caiusdata.com
